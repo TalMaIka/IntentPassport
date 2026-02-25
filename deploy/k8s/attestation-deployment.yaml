@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: attestation
+  namespace: intent-gate
+  labels:
+    app: attestation
+    app.kubernetes.io/name: attestation
+    app.kubernetes.io/component: attestation
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: attestation
+  template:
+    metadata:
+      labels:
+        app: attestation
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8081"
+    spec:
+      serviceAccountName: attestation
+      containers:
+        - name: attestation
+          image: intent-gate/attestation:latest
+          ports:
+            - containerPort: 8081
+              name: http
+          envFrom:
+            - configMapRef:
+                name: intent-gate-config
+            - secretRef:
+                name: intent-gate-secrets
+          env:
+            - name: PORT
+              value: "8081"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8081
+            initialDelaySeconds: 5
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: attestation
+  namespace: intent-gate
+spec:
+  selector:
+    app: attestation
+  ports:
+    - port: 8081
+      targetPort: 8081
+      name: http
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: attestation
+  namespace: intent-gate
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/intent-gate-attestation

@@ -1,0 +1,240 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://intent-gate.io/schemas/attestation/v1",
+  "title": "Intent Attestation Schema (W3C Verifiable Credential)",
+  "description": "W3C VC 2.0 compliant Intent Attestation schema",
+  "type": "object",
+  "required": ["@context", "type", "issuer", "validFrom", "validUntil", "credentialSubject"],
+  "properties": {
+    "@context": {
+      "type": "array",
+      "items": { "type": "string" },
+      "contains": { "const": "https://www.w3.org/ns/credentials/v2" },
+      "description": "JSON-LD context URIs"
+    },
+    "id": {
+      "type": "string",
+      "format": "uri",
+      "description": "Unique identifier for this credential"
+    },
+    "type": {
+      "type": "array",
+      "items": { "type": "string" },
+      "contains": { "const": "VerifiableCredential" },
+      "description": "Credential types including VerifiableCredential and IntentAttestation"
+    },
+    "issuer": {
+      "oneOf": [
+        { "type": "string", "format": "uri" },
+        {
+          "type": "object",
+          "required": ["id"],
+          "properties": {
+            "id": { "type": "string", "format": "uri" },
+            "name": { "type": "string" }
+          }
+        }
+      ],
+      "description": "DID of the attestation issuer"
+    },
+    "validFrom": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this attestation becomes valid"
+    },
+    "validUntil": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this attestation expires"
+    },
+    "credentialSubject": {
+      "type": "object",
+      "required": ["id", "predictedIntent", "scope"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^did:intent:",
+          "description": "DID of the subject (machine/agent identity)"
+        },
+        "predictedIntent": {
+          "$ref": "#/$defs/predictedIntent"
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "context": {
+          "$ref": "#/$defs/attestationContext"
+        }
+      }
+    },
+    "credentialStatus": {
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL to check revocation status"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["BitstringStatusListEntry", "RevocationList2020Status"],
+          "description": "Status list type"
+        },
+        "statusPurpose": {
+          "type": "string",
+          "enum": ["revocation", "suspension"]
+        },
+        "statusListIndex": {
+          "type": "string"
+        },
+        "statusListCredential": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "proof": {
+      "oneOf": [
+        { "$ref": "#/$defs/dataIntegrityProof" },
+        { "type": "array", "items": { "$ref": "#/$defs/dataIntegrityProof" } }
+      ],
+      "description": "Cryptographic proof(s)"
+    }
+  },
+  "$defs": {
+    "predictedIntent": {
+      "type": "object",
+      "required": ["action", "confidence"],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["read", "write", "execute", "delete", "admin"],
+          "description": "Predicted action type"
+        },
+        "resources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Target resource ARNs/identifiers"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Confidence score (0-1)"
+        },
+        "topSignals": {
+          "type": "array",
+          "items": { "type": "string" },
+          "maxItems": 5,
+          "description": "Top contributing signals for explainability"
+        },
+        "riskScore": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Risk assessment score"
+        },
+        "simulationId": {
+          "type": "string",
+          "description": "ID of the PSim simulation run"
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "required": ["permissions", "ttlSeconds"],
+      "properties": {
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Granted permissions (e.g., IAM actions)"
+        },
+        "ttlSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "description": "Time-to-live in seconds"
+        },
+        "constraints": {
+          "type": "object",
+          "properties": {
+            "ipRange": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "sourceIdentity": {
+              "type": "string"
+            },
+            "maxUsageCount": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "description": "Additional access constraints"
+        }
+      }
+    },
+    "attestationContext": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "Original request ID"
+        },
+        "pipelineRun": {
+          "type": "string",
+          "description": "CI/CD pipeline run identifier"
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["development", "staging", "production"]
+        },
+        "region": {
+          "type": "string"
+        }
+      }
+    },
+    "dataIntegrityProof": {
+      "type": "object",
+      "required": ["type", "cryptosuite", "verificationMethod", "proofPurpose", "proofValue"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "DataIntegrityProof"
+        },
+        "cryptosuite": {
+          "type": "string",
+          "enum": ["eddsa-rdfc-2022", "ecdsa-rdfc-2019", "ecdsa-sd-2023"],
+          "description": "Cryptographic suite used"
+        },
+        "verificationMethod": {
+          "type": "string",
+          "format": "uri",
+          "description": "DID URL of the verification key"
+        },
+        "proofPurpose": {
+          "type": "string",
+          "enum": ["assertionMethod", "authentication"],
+          "description": "Purpose of the proof"
+        },
+        "created": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "proofValue": {
+          "type": "string",
+          "description": "Base58 or Base64 encoded signature"
+        },
+        "challenge": {
+          "type": "string",
+          "description": "Optional challenge for freshness"
+        },
+        "domain": {
+          "type": "string",
+          "description": "Optional domain binding"
+        }
+      }
+    }
+  }
+}

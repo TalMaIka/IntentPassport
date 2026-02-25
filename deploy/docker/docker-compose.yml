@@ -1,0 +1,169 @@
+version: '3.8'
+
+services:
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+
+  cockroachdb:
+    image: cockroachdb/cockroach:v24.1.0
+    ports:
+      - "26257:26257"
+      - "8080:8080"
+    command: start-single-node --insecure
+    volumes:
+      - cockroach-data:/cockroach/cockroach-data
+
+  ingest:
+    build:
+      context: ../../services/ingest
+      dockerfile: Dockerfile
+    depends_on:
+      - kafka
+      - redis
+    environment:
+      KAFKA_BROKERS: kafka:29092
+      KAFKA_TOPIC: telemetry-events
+      KAFKA_GROUP_ID: intent-gate-ingest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      DIT_STORE_GRPC_ADDR: dit-store:50051
+      PSIM_GRPC_ADDR: psim:50052
+      METRICS_PORT: 9090
+      LOG_LEVEL: debug
+    ports:
+      - "9090:9090"
+
+  dit-store:
+    build:
+      context: ../../services/dit-store
+      dockerfile: Dockerfile
+    depends_on:
+      - redis
+      - cockroachdb
+    environment:
+      GRPC_ADDR: ":50051"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      DATABASE_URL: postgresql://root@cockroachdb:26257/intentgate?sslmode=disable
+      METRICS_PORT: 9091
+      LOG_LEVEL: debug
+    ports:
+      - "50051:50051"
+      - "9091:9091"
+
+  psim:
+    build:
+      context: ../../services/psim
+      dockerfile: Dockerfile
+    depends_on:
+      - redis
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PORT: 8080
+      ENVIRONMENT: development
+      LOG_LEVEL: DEBUG
+    ports:
+      - "8080:8080"
+
+  attestation:
+    build:
+      context: ../../services/attestation
+      dockerfile: Dockerfile
+    depends_on:
+      - redis
+    environment:
+      PORT: 8081
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ISSUER_DID: did:intent:issuer:local-dev
+      DEFAULT_TTL_SECONDS: 60
+      MAX_TTL_SECONDS: 3600
+      AWS_REGION: us-east-1
+      KMS_KEY_ID: alias/intent-gate-signing
+      LOG_LEVEL: debug
+    ports:
+      - "8081:8081"
+
+  secrets-broker:
+    build:
+      context: ../../services/secrets-broker
+      dockerfile: Dockerfile
+    depends_on:
+      - redis
+      - attestation
+    environment:
+      LISTEN_ADDR: ":8082"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ATTESTATION_SERVICE_URL: http://attestation:8081
+      ISSUER_DID: did:intent:issuer:local-dev
+      AWS_REGION: us-east-1
+      VAULT_ENABLED: "false"
+      METRICS_PORT: 9093
+      LOG_LEVEL: debug
+    ports:
+      - "8082:8082"
+      - "9093:9093"
+
+  dashboard:
+    build:
+      context: ../../ui/dashboard
+      dockerfile: Dockerfile
+    depends_on:
+      - attestation
+    environment:
+      VITE_API_URL: http://attestation:8081
+    ports:
+      - "3000:80"
+
+  prometheus:
+    image: prom/prometheus:v2.54.0
+    ports:
+      - "9093:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  redis-data:
+  cockroach-data:
+  prometheus-data:
+  grafana-data:

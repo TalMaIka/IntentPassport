@@ -1,0 +1,23 @@
+{
+  "name": "@intent-gate/dit-schema",
+  "version": "1.0.0",
+  "description": "Digital Identity Twin schema definitions and TypeScript types",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "*.json"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "validate": "ajv validate -s schema.json -d examples/*.json"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0"
+  }
+}

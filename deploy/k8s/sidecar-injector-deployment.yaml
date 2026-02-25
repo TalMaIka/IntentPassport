@@ -1,0 +1,98 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sidecar-injector
+  namespace: intent-gate
+  labels:
+    app: sidecar-injector
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sidecar-injector
+  template:
+    metadata:
+      labels:
+        app: sidecar-injector
+    spec:
+      serviceAccountName: sidecar-injector
+      containers:
+        - name: sidecar-injector
+          image: intent-gate/k8s-sidecar:latest
+          args: ["--mode=webhook"]
+          ports:
+            - containerPort: 8443
+              name: https
+          env:
+            - name: MODE
+              value: "webhook"
+            - name: WEBHOOK_ADDR
+              value: ":8443"
+            - name: TLS_CERT_FILE
+              value: "/certs/tls.crt"
+            - name: TLS_KEY_FILE
+              value: "/certs/tls.key"
+            - name: SIDECAR_IMAGE
+              value: "intent-gate/k8s-sidecar:latest"
+            - name: INJECT_LABEL
+              value: "intent-gate.io/inject"
+          envFrom:
+            - configMapRef:
+                name: intent-gate-config
+          volumeMounts:
+            - name: webhook-certs
+              mountPath: /certs
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      volumes:
+        - name: webhook-certs
+          secret:
+            secretName: sidecar-injector-certs
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sidecar-injector
+  namespace: intent-gate
+spec:
+  selector:
+    app: sidecar-injector
+  ports:
+    - port: 443
+      targetPort: 8443
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sidecar-injector
+  namespace: intent-gate
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: intent-gate-sidecar-injector
+webhooks:
+  - name: sidecar-injector.intent-gate.io
+    clientConfig:
+      service:
+        name: sidecar-injector
+        namespace: intent-gate
+        path: /mutate
+      caBundle: "" # Inject CA bundle here
+    rules:
+      - operations: ["CREATE"]
+        apiGroups: [""]
+        apiVersions: ["v1"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchLabels:
+        intent-gate.io/inject: "enabled"
+    failurePolicy: Ignore
+    sideEffects: None
+    admissionReviewVersions: ["v1"]

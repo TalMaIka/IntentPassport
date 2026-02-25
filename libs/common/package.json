@@ -1,0 +1,19 @@
+{
+  "name": "@intent-gate/common",
+  "version": "1.0.0",
+  "description": "Common utilities for Intent Gate services",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "pino": "^9.0.0",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/node": "^20.0.0",
+    "@types/uuid": "^10.0.0"
+  }
+}

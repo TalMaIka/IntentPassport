@@ -1,0 +1,30 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'ingest'
+    static_configs:
+      - targets: ['ingest:9090']
+
+  - job_name: 'dit-store'
+    static_configs:
+      - targets: ['dit-store:9091']
+
+  - job_name: 'psim'
+    static_configs:
+      - targets: ['psim:8080']
+    metrics_path: /metrics
+
+  - job_name: 'attestation'
+    static_configs:
+      - targets: ['attestation:8081']
+    metrics_path: /metrics
+
+  - job_name: 'secrets-broker'
+    static_configs:
+      - targets: ['secrets-broker:9093']

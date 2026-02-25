@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intent-gate
+  labels:
+    app.kubernetes.io/name: intent-gate
+    app.kubernetes.io/part-of: intent-gate

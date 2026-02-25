@@ -1,0 +1,20 @@
+<?jelly escape-by-default='true'?>
+<j:jelly xmlns:j="jelly:core" xmlns:f="/lib/form">
+    <f:section title="Intent Gate Configuration">
+        <f:entry title="Enable Telemetry" field="enabled">
+            <f:checkbox default="true"/>
+        </f:entry>
+        <f:entry title="Kafka Brokers" field="kafkaBrokers">
+            <f:textbox default="localhost:9092"/>
+        </f:entry>
+        <f:entry title="Kafka Topic" field="kafkaTopic">
+            <f:textbox default="telemetry-events"/>
+        </f:entry>
+        <f:entry title="Ingest Endpoint" field="ingestEndpoint">
+            <f:textbox default="http://localhost:8080"/>
+        </f:entry>
+        <f:entry title="Issuer DID" field="issuerDid">
+            <f:textbox default="did:intent:issuer:jenkins"/>
+        </f:entry>
+    </f:section>
+</j:jelly>

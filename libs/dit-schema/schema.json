@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://intent-gate.io/schemas/dit/v1",
+  "title": "Digital Identity Twin Schema",
+  "description": "Schema for Digital Identity Twin (DIT) representing machine/agent identities",
+  "type": "object",
+  "required": ["did", "type", "identity", "behavior", "metadata"],
+  "properties": {
+    "did": {
+      "type": "string",
+      "pattern": "^did:intent:(job|pod|action|agent):[a-zA-Z0-9_-]+$",
+      "description": "Decentralized Identifier for this identity twin"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["jenkins-job", "k8s-pod", "github-action", "gitlab-pipeline", "ai-agent"],
+      "description": "Type of machine/agent identity"
+    },
+    "identity": {
+      "type": "object",
+      "required": ["codeHash"],
+      "properties": {
+        "codeHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "description": "SHA-256 hash of the code/configuration"
+        },
+        "sbom": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "version": { "type": "string" },
+              "purl": { "type": "string" }
+            }
+          },
+          "description": "Software Bill of Materials"
+        },
+        "pipelineName": {
+          "type": "string",
+          "description": "Name of the CI/CD pipeline"
+        },
+        "triggerUser": {
+          "type": "string",
+          "description": "User who triggered the execution (anonymized if needed)"
+        },
+        "repoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Source repository URL"
+        },
+        "commitHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$",
+          "description": "Git commit hash"
+        },
+        "branch": {
+          "type": "string",
+          "description": "Git branch name"
+        },
+        "imageDigest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "description": "Container image digest for K8s pods"
+        },
+        "namespace": {
+          "type": "string",
+          "description": "Kubernetes namespace"
+        },
+        "serviceAccount": {
+          "type": "string",
+          "description": "Kubernetes service account"
+        }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "properties": {
+        "recentActions": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/action"
+          },
+          "description": "Recent actions performed by this identity"
+        },
+        "resourceTargets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/resourceTarget"
+          },
+          "description": "Resources this identity typically accesses"
+        },
+        "lastAttestation": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of last issued attestation"
+        },
+        "attestationCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total number of attestations issued"
+        },
+        "anomalyScore": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Current anomaly score (0 = normal, 1 = highly anomalous)"
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"],
+          "description": "Calculated risk level"
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "required": ["created", "updated"],
+      "properties": {
+        "created": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this DIT was created"
+        },
+        "updated": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When this DIT was last updated"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Version number for optimistic locking"
+        },
+        "owners": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Owners/maintainers of this identity"
+        },
+        "tags": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Custom tags for categorization"
+        },
+        "ttl": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Time-to-live in seconds (0 = no expiry)"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "action": {
+      "type": "object",
+      "required": ["timestamp", "type"],
+      "properties": {
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["build-start", "build-end", "step-execute", "secret-request", "secret-access", "deploy", "api-call", "resource-access"]
+        },
+        "target": {
+          "type": "string",
+          "description": "Target resource ARN or identifier"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["success", "failure", "denied", "pending"]
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "resourceTarget": {
+      "type": "object",
+      "required": ["resourceId", "sensitivity"],
+      "properties": {
+        "resourceId": {
+          "type": "string",
+          "description": "Resource ARN or identifier"
+        },
+        "resourceType": {
+          "type": "string",
+          "enum": ["secret", "database", "storage", "api", "compute", "other"]
+        },
+        "sensitivity": {
+          "type": "string",
+          "enum": ["public", "internal", "confidential", "restricted"]
+        },
+        "accessCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastAccess": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "permissions": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

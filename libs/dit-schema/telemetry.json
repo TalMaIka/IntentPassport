@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://intent-gate.io/schemas/telemetry/v1",
+  "title": "Telemetry Event Schema",
+  "description": "Schema for telemetry events from collectors",
+  "type": "object",
+  "required": ["eventId", "timestamp", "source", "action"],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique event identifier"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Event timestamp in ISO 8601 format"
+    },
+    "source": {
+      "$ref": "#/$defs/eventSource"
+    },
+    "context": {
+      "$ref": "#/$defs/eventContext"
+    },
+    "action": {
+      "$ref": "#/$defs/eventAction"
+    },
+    "tracing": {
+      "$ref": "#/$defs/tracingInfo"
+    }
+  },
+  "$defs": {
+    "eventSource": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["jenkins", "k8s-pod", "github-action", "gitlab-pipeline", "ai-agent", "custom"],
+          "description": "Source type"
+        },
+        "id": {
+          "type": "string",
+          "description": "Source instance identifier"
+        },
+        "did": {
+          "type": "string",
+          "pattern": "^did:intent:",
+          "description": "DID of the source identity"
+        },
+        "collector": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string" }
+          }
+        }
+      }
+    },
+    "eventContext": {
+      "type": "object",
+      "properties": {
+        "pipelineName": {
+          "type": "string",
+          "description": "CI/CD pipeline name"
+        },
+        "buildNumber": {
+          "type": "integer",
+          "description": "Build or run number"
+        },
+        "triggerUser": {
+          "type": "string",
+          "description": "User who triggered the execution"
+        },
+        "triggerType": {
+          "type": "string",
+          "enum": ["push", "pull_request", "schedule", "manual", "api", "webhook"],
+          "description": "What triggered the execution"
+        },
+        "repoUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Source repository URL"
+        },
+        "commitHash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$",
+          "description": "Git commit SHA"
+        },
+        "codeHash": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$",
+          "description": "Hash of the code/config being executed"
+        },
+        "branch": {
+          "type": "string",
+          "description": "Git branch"
+        },
+        "environment": {
+          "type": "string",
+          "enum": ["development", "staging", "production"],
+          "description": "Target environment"
+        },
+        "kubernetes": {
+          "type": "object",
+          "properties": {
+            "namespace": { "type": "string" },
+            "podName": { "type": "string" },
+            "containerName": { "type": "string" },
+            "serviceAccount": { "type": "string" },
+            "nodeId": { "type": "string" }
+          }
+        }
+      }
+    },
+    "eventAction": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "build-start",
+            "build-end",
+            "step-start",
+            "step-end",
+            "secret-request",
+            "secret-access",
+            "deploy-start",
+            "deploy-end",
+            "api-call",
+            "resource-access",
+            "attestation-request",
+            "error"
+          ],
+          "description": "Action type"
+        },
+        "target": {
+          "type": "string",
+          "description": "Target resource ARN or identifier"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["success", "failure", "denied", "pending", "timeout"],
+          "description": "Action outcome"
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Duration in milliseconds"
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Additional action-specific data"
+        },
+        "secretRequest": {
+          "type": "object",
+          "properties": {
+            "secretId": { "type": "string" },
+            "secretType": {
+              "type": "string",
+              "enum": ["aws-secrets-manager", "vault", "k8s-secret", "env-var"]
+            },
+            "requestedPermissions": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": { "type": "string" },
+            "message": { "type": "string" },
+            "stack": { "type": "string" }
+          }
+        }
+      }
+    },
+    "tracingInfo": {
+      "type": "object",
+      "properties": {
+        "traceId": {
+          "type": "string",
+          "description": "OpenTelemetry trace ID"
+        },
+        "spanId": {
+          "type": "string",
+          "description": "OpenTelemetry span ID"
+        },
+        "parentSpanId": {
+          "type": "string",
+          "description": "Parent span ID"
+        }
+      }
+    }
+  }
+}
